@@ -269,7 +269,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.28'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.29'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -443,7 +443,7 @@ function pileSpec(s){
   const len=PILE_LEN[key], x=REINF[key];
   const head=s.pier?s.pier.level-s.pier.thk:null;
   const rows=[['Number and size',n+' bored piles, '+dia+' mm dia'],['Concrete',SPEC_CONC.pile]];
-  if(len!=null) rows.push(['Design length',len+' m']);
+  if(len!=null){rows.push(['Design length',len+' m']); const dv=Math.PI*Math.pow(dia/2000,2)*len; rows.push(['Design concrete volume',dv.toFixed(2)+' m³ per pile']); if(n>1) rows.push(['Total for '+n+' piles',(dv*n).toFixed(2)+' m³']);}
   if(head!=null){rows.push(['Pile head level',f3(head)+' m']); if(len!=null) rows.push(['Pile toe level',f3(head-len)+' m']);}
   if(x){rows.push(['Main bars',x[0]+'T25, equally spaced']);rows.push(['Outer rings','T10 @ 175 ('+x[1]+' no.)']);rows.push(['Inner stiffener rings','T25 @ 2000 ('+x[2]+' no.)']);}
   rows.push(['Cover','75 mm against natural ground']);

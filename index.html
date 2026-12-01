@@ -269,7 +269,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.27'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.28'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -680,12 +680,12 @@ function renderHand(){
     <input data-st="g" data-i="${i}" placeholder="Ground strata and groundwater conditions" value="${esc(x.g)}" aria-label="Strata ${i+1}"><input data-st="q" data-i="${i}" placeholder="Quality record (verticality / diameter / lining)" value="${esc(x.q)}" aria-label="Quality ${i+1}"></div>`).join('');
   $('#view').innerHTML=`${recSwitch()}
   ${warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('')}
-  <section class="card"><b>HAND-DUG PILE CONSTRUCTION RECORD</b><div class="hint">One sheet per pile. Values from the book are filled in; change any of them if the engineer tells you to.</div>
+  <section class="card"><b>HAND-DUG PILE CONSTRUCTION RECORD</b>
   <div class="tiny">${esc(HD_PROJECT)} · ${esc(HD_CONTRACTOR)}</div><dl class="kv"><dt>Pile No. on Layout Plan</dt><dd>${r.no}</dd><dt>Pile Diameter</dt><dd>${r.dia} mm</dd><dt>Pile Head Level</dt><dd>${r.head!=null?r.head.toFixed(3)+' m (calc)':'—'}</dd><dt>Design Pile Length</dt><dd>${r.len!=null?r.len.toFixed(1)+' m':'—'}</dd></dl>
   ${fld('recno','Record No.','','')}${fld('rdate','Record date','date','')}</section>
   <section class="card"><b>1. Pile details</b>
   ${fld('conc','Concrete Class','', '', 'C25/30')}${nf('toe','Pile Toe Level (m)',F.toe,'')}${nf('alen','Actual Pile Length (m)',F.alen,'')}${fld('lining','Lining Type','','',F.lining)}${nf('cage','Rebar Cage Length (m)',F.cage,'')}${fld('bars','Main Reinforcement (Bar Size/No.)','',F.bars,F.bars)}
-  <div class="hint">Bars from pile reinforcement sheet ${sheetNo(s.key)}; cage length defaults to the design pile length. The cage runs into the pile cap by the anchorage on the sheet.</div></section>
+  </section>
   <section class="card"><b>2. Pile excavation record</b>
   ${fld('start','Excavation Start','date','')}${fld('end','Excavation Completion Date','date','')}${fld('meth','Excavation Method','','')}${nf('open','Shaft Opening Level (m)','','e.g. 1280.711')}${nf('depth','Actual Shaft Depth (m)',F.depth,'')}${fld('spec','Special Excavation Measures (collapse, water ingress, running sand, boulders, obstructions)','','')}
   <dl class="kv" id="hdcalc">${hdCalcHtml(s,q,r,v)}</dl></section>
@@ -876,19 +876,19 @@ function renderBored(){
   $('#view').innerHTML=`${recSwitch()}
   
   ${warn.map(w=>`<div class="warnbox">${esc(w)}</div>`).join('')}
-  <section class="card"><b>BORED PILE RECORD: header</b><div class="hint">Filled from the book of drawings.</div>
+  <section class="card"><b>BORED PILE RECORD: header</b>
   <dl class="kv"><dt>Project Title</dt><dd>${esc(FORM_PROJECT)}</dd><dt>Proj. Ref. No.</dt><dd>6000104</dd><dt>Pile Ref No.</dt><dd>${r.no}</dd><dt>Pile Size</dt><dd>${q.dia} mm</dd>
   <dt>Design cut-off level</dt><dd>${r.head!=null?r.head.toFixed(3)+' m':'—'}</dd><dt>Design toe level</dt><dd>${r.toe!=null?r.toe.toFixed(3)+' m':'—'}</dd><dt>Design pile length</dt><dd>${r.len!=null?r.len+' m':'—'}</dd></dl>
   ${fld('casting','Time &amp; date of casting','', 'datetime-local')}</section>
   <section class="card"><b>Boring details</b>
-  ${nf('ground','Ground level (m)','','e.g. 1233.5')}${nf('cutoff','Cut-off level (m)',r.head!=null?r.head.toFixed(3):'','design value filled in; change if told')}${nf('toe','Toe level (m), as built','', r.toe!=null?'design '+r.toe.toFixed(3):'')}
+  ${nf('ground','Ground level (m)','','e.g. 1233.5')}${nf('cutoff','Cut-off level (m)',r.head!=null?r.head.toFixed(3):'','')}${nf('toe','Toe level (m), as built','', r.toe!=null?'design '+r.toe.toFixed(3):'')}
   <dl class="kv" id="bpcalc">${bpCalcHtml(r,q,v)}</dl>
   ${fld('bstart','Date &amp; time boring started','','datetime-local')}${fld('bend','Date &amp; time boring ended','','datetime-local')}</section>
   <section class="card"><b>Bore pile detail</b>
   <div class="lab">Steel casing</div>${nf('csize','Size (mm) diameter','','')}${nf('clen','Length (m)','','')}${nf('ctop','Top level (m)','','')}
   <div class="hint">No steel casing size or length is given in the pile sheets, the notes or the pile design table in the book. Take them from the method statement or the engineer.</div>
   <div class="lab">Reinforcement</div>${fld('bars','No. / bar size (mm)',bb.bars,null,'')}${nf('cage','Length (m)',r.len!=null?r.len.toFixed(1):'','')}${fld('links','Link size / spacing (mm)',bb.links,null,'')}
-  <div class="hint">Read from pile reinforcement sheet ${sheetNo(s.key)} of the book: main bars per pile, outer T10 rings and inner T25 stiffener rings, with the pile length from sheet 56. The cage runs into the pile cap by the anchorage shown on the sheet.</div>
+  
   <div class="lab">Concreting</div>
   <div><label for="meth">Concreting method</label><select id="meth" data-b="meth">${['','Dry','Tremie'].map(o=>`<option value="${o}"${val('meth')===o?' selected':''}>${o||'Select'}</option>`).join('')}</select></div>
   ${fld('grade','Concrete grade (N/mm²)','C25/30',null,'')}${nf('vol','Vol. of concrete cast (m³)','','')}${nf('cubes','No. of cubes taken','','')}${fld('cuberef','Test cube ref. no.','',null,'')}</section>

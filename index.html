@@ -269,7 +269,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.25'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.27'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -332,7 +332,6 @@ function renderCheck(){
     ${S.el!=='pile'&&e.pts.length>1?`<div><div class="lab" style="margin-bottom:6px">Point</div><div class="chips" id="pts">${e.pts.map(x=>`<button class="chip${done.has(x.id)?' done':''}" data-pt="${x.id}" aria-pressed="${x.id===S.pt}">${x.id}</button>`).join('')}</div></div>`:''}
   </section>`:''}
   ${flagged?`<div class="warnbox">The design level for ${esc(s.label)} is still under query: it does not fit the 1.19% deck grade. Treat level differences here with care until the designer issues the drawing.</div>`:''}
-  ${s.pier&&s.pier.pend&&(S.el==='level'||S.el==='pile'||S.el==='shaft')?`<div class="warnbox">Base level is as originally designed (confirmed 24 Nov 2026). The designer is changing the pier heights, so the top of column shown is the old drawn value. Pile head and toe levels are not affected.</div>`:''}
   <section class="card">
     <div><b>${esc(s.label)} · ${esc(e.name)} ${esc(S.el==='pile'?bookPileName(s,pilesOf(s).find(x=>x.id===p.id)):p.id)}</b><div class="tiny">${esc(p.extra||'')}</div></div>
     <dl class="kv"><dt>Design Easting</dt><dd>${f4(p.E)}</dd><dt>Design Northing</dt><dd>${f4(p.N)}</dd><dt>${S.el==='pile'?'Design pile head level':'Design level'}</dt><dd>${f3(p.Z)}</dd>${S.el==='pile'?pileLevelRows(s,p):''}</dl>
@@ -437,7 +436,7 @@ const ROUND_SHEET={1:'78',2:'79–80',3:'81',18:'93',19:'94',20:'95',21:'96'};
 const BASE_SHEET={B1:'97',B2:'98',B3:'99',B4:'100',B5:'101',B6:'102'};
 function dsec(title,rows,note,open){
   const k='d:'+title, o=S.open&&S.open[k]!=null?S.open[k]:open;
-  return `<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(title)}</span></summary><div class="accbody"><dl class="kv">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div></details>`;
+  return `<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(title)}</span></summary><div class="accbody"><dl class="kv">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${note?`<div class="hint">${esc(note)}</div>`:''}</div></details>`;
 }
 function pileSpec(s){
   const key=s.key, dia=(s.pier?s.pier.piles:s.abut.piles)[0].dia, n=(s.pier?s.pier.piles:s.abut.piles).length;
@@ -502,7 +501,7 @@ function renderDesign(){
     body+=`<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(e.name)} coordinates</span></summary><div class="accbody"><div class="hint">Tap a row to check that point.</div><div class="tablewrap"><table><thead><tr><th>${e.k==='pile'?'Pile':'Point'}</th><th>Easting</th><th>Northing</th></tr></thead><tbody>
     ${(e.k==='pile'?e.pts.slice().sort((a,b)=>ptName(s,'pile',a.id).localeCompare(ptName(s,'pile',b.id),undefined,{numeric:true})):e.pts).map(q=>`<tr class="tap" data-go="${e.k}|${q.id}"><td>${esc(ptName(s,e.k,q.id))}</td><td>${f4(q.E)}</td><td>${f4(q.N)}</td></tr>`).join('')}</tbody></table></div></div></details>`;
   });
-  $('#view').innerHTML=body;
+  $('#view').innerHTML=body+`<div class="hint">Values are read from the drawing book. Pile numbers are the ones on the drawings (for example PR7-PL6).</div>`;
   document.querySelectorAll('#view details.acc').forEach(d=>d.addEventListener('toggle',()=>{S.open=S.open||{};S.open[d.dataset.k]=d.open;saveLS('nithi_nav',Object.fromEntries(NAV_KEYS.map(k=>[k,S[k]])))}));
   $('#view').onclick=ev=>{const r=ev.target.closest('[data-go]');if(!r)return;const [k,id]=r.dataset.go.split('|');S.el=k;S.pt=id;S.tab='check';render()};
 }
@@ -669,7 +668,6 @@ function renderHand(){
   const q=piles.find(x=>x.id===S.recPile), r=pileRecord(s,q);
   const names=piles.map(x=>({id:x.id,n:bookPileName(s,x)})).sort((a,b)=>a.n.localeCompare(b.n,undefined,{numeric:true}));
   const warn=[]; if(s.pier&&s.pier.gradeFlag==='CHECK') warn.push('Level under query for this pier (see Design tab): confirm the base level, and so the pile head level, with the engineer before excavating.');
-  if(s.pier&&s.pier.pend) warn.push('Base level is as originally designed (confirmed 24 Nov 2026). The designer is changing the pier heights, so the top of column shown is the old drawn value. Pile head and toe levels are not affected.');;
   if(r.head==null) warn.push('Pile head level for abutments is not given in the book. Take it from the pile cap bottom level on the abutment sheets.');
   const key='rec_'+s.key+'_'+q.id; if(!REC_VAL[key]) REC_VAL[key]={}; const v=REC_VAL[key];
   if(!v.stages||!v.stages.length) v.stages=Array.from({length:8},()=>({d:'',a:'',s:'',m:'',g:'',q:''}));
@@ -874,7 +872,6 @@ function renderBored(){
   const fld=(id,lab,def,type,ph)=>`<div><label for="${id}">${lab}</label><input id="${id}" data-b="${id}" ${type?'type="'+type+'"':'inputmode="text"'} value="${esc(val(id,def))}" placeholder="${ph||''}" autocomplete="off"></div>`;
   const nf=(id,lab,def,ph)=>`<div><label for="${id}">${lab}</label><input id="${id}" data-b="${id}" inputmode="decimal" value="${esc(val(id,def))}" placeholder="${ph||''}" autocomplete="off"></div>`;
   const warn=[]; if(s.pier&&s.pier.gradeFlag==='CHECK') warn.push('Level under query for this pier (see Design tab): confirm the base level, and so the cut-off and toe levels, with the engineer before finishing the pile.');
-  if(s.pier&&s.pier.pend) warn.push('Base level is as originally designed (confirmed 24 Nov 2026). The designer is changing the pier heights, so the top of column shown is the old drawn value. Pile head and toe levels are not affected.');;
   if(r.head==null) warn.push('Cut-off level for abutments is not given in the book. Take it from the pile cap bottom level on the abutment sheets.');
   $('#view').innerHTML=`${recSwitch()}
   
@@ -891,7 +888,7 @@ function renderBored(){
   <div class="lab">Steel casing</div>${nf('csize','Size (mm) diameter','','')}${nf('clen','Length (m)','','')}${nf('ctop','Top level (m)','','')}
   <div class="hint">No steel casing size or length is given in the pile sheets, the notes or the pile design table in the book. Take them from the method statement or the engineer.</div>
   <div class="lab">Reinforcement</div>${fld('bars','No. / bar size (mm)',bb.bars,null,'')}${nf('cage','Length (m)',r.len!=null?r.len.toFixed(1):'','')}${fld('links','Link size / spacing (mm)',bb.links,null,'')}
-  <div class="hint">Read from pile reinforcement sheet ${sheetNo(s.key)} of the book: main bars per pile, outer T10 rings and inner T25 stiffener rings, with the pile length from sheet 56. The cage runs into the pile cap by the anchorage shown on the sheet. The sheets still show the base levels from before the designer's revision.</div>
+  <div class="hint">Read from pile reinforcement sheet ${sheetNo(s.key)} of the book: main bars per pile, outer T10 rings and inner T25 stiffener rings, with the pile length from sheet 56. The cage runs into the pile cap by the anchorage shown on the sheet.</div>
   <div class="lab">Concreting</div>
   <div><label for="meth">Concreting method</label><select id="meth" data-b="meth">${['','Dry','Tremie'].map(o=>`<option value="${o}"${val('meth')===o?' selected':''}>${o||'Select'}</option>`).join('')}</select></div>
   ${fld('grade','Concrete grade (N/mm²)','C25/30',null,'')}${nf('vol','Vol. of concrete cast (m³)','','')}${nf('cubes','No. of cubes taken','','')}${fld('cuberef','Test cube ref. no.','',null,'')}</section>
@@ -942,7 +939,8 @@ function renderSettings(){
     ${[['pile','Pile position (centre)'],['shaft','Shaft corner position'],['centre','Pier centre position'],['level','Level (all elements)']].map(([k,l])=>`<div><label for="t_${k}">${l}</label><input class="num" id="t_${k}" inputmode="numeric" value="${tol[k]}"></div>`).join('')}
     <button class="btn" id="tsave">Save tolerances</button></section>
   <section class="card"><b>Readings</b><div class="hint">Readings are kept on this phone only. Export a CSV regularly: clearing the browser site data or uninstalling the app removes them.</div>
-    <button class="btn ${S.confirmClear?'danger':'ghost'}" id="clr" ${readings.length?'':'disabled'}>${S.confirmClear?'Tap again to delete all '+readings.length+' readings':'Delete all readings'}</button></section>`;
+    <button class="btn ${S.confirmClear?'danger':'ghost'}" id="clr" ${readings.length?'':'disabled'}>${S.confirmClear?'Tap again to delete all '+readings.length+' readings':'Delete all readings'}</button></section>
+  <section class="card"><b>About the design data</b><div class="hint">Coordinates come from the Nithi setting-out DWG and the pier dimension workbook. Pile head and column top levels are calculated from the elevation sheets and the base thickness, not read from a pile drawing. Piers 5 and 8 are still under query; Piers 3, 13 and 18 are waiting on the designer's answer on the bearing allowance.</div></section>`;
   $('#tsave').onclick=()=>{['pile','shaft','centre','level'].forEach(k=>{const v=parseNum($('#t_'+k).value);if(v!=null&&v>=0)tol[k]=v});saveLS('nithi_tol',tol);$('#tsave').textContent='Saved'};
   $('#clr').onclick=()=>{if(S.confirmClear){clearReadings();S.confirmClear=false}else S.confirmClear=true;render()};
 }

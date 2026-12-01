@@ -66,6 +66,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .res .cell.bad b{color:var(--bad)} .res .cell.ok b{color:var(--ok)}
 .hint{font-size:12px;color:var(--muted)}
 .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.plc{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.g2 .full{grid-column:1/-1}
 .logrow{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
 .logrow:first-child{border-top:0;padding-top:0}
 .mono{font-family:var(--mono)} .tiny{font-size:12px;color:var(--muted)}
@@ -216,7 +217,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.19'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.21'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -373,6 +374,62 @@ function renderLog(){
 }
 
 /* ---------- DESIGN ---------- */
+/* ---------- DESIGN SPECIFICATION (read from the drawing book) ---------- */
+const SPEC_CONC={pile:'C25/30',main:'C32/40',blind:'C12/15'};
+const HOLLOW=[
+ {ps:[4,17],plan:'3.2 × 6.0 m',wall:'550 mm',vd:'2.1 × 4.9 m',sh:'82–83'},
+ {ps:[5,15,16],plan:'3.8 × 6.0 m',wall:'600 mm',vd:'2.6 × 4.8 m',sh:'84–86'},
+ {ps:[6,7,14],plan:'4.6 × 6.0 m',wall:'600 mm',vd:'3.4 × 4.8 m',sh:'87–89'},
+ {ps:[8,9,10,11,12,13],plan:'5.2 × 6.0 m',wall:'600 mm',vd:'4.0 × 4.8 m',sh:'90–92',lap:'1600 mm'}];
+const ROUND_SHEET={1:'78',2:'79–80',3:'81',18:'93',19:'94',20:'95',21:'96'};
+const BASE_SHEET={B1:'97',B2:'98',B3:'99',B4:'100',B5:'101',B6:'102'};
+function dsec(title,rows,note,open){
+  const k='d:'+title, o=S.open&&S.open[k]!=null?S.open[k]:open;
+  return `<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(title)}</span></summary><div class="accbody"><dl class="kv">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${note?`<div class="hint">${esc(note)}</div>`:''}</div></details>`;
+}
+function pileSpec(s){
+  const key=s.key, dia=(s.pier?s.pier.piles:s.abut.piles)[0].dia, n=(s.pier?s.pier.piles:s.abut.piles).length;
+  const len=PILE_LEN[key], x=REINF[key];
+  const head=s.pier?s.pier.level-s.pier.thk:null;
+  const rows=[['Number and size',n+' bored piles, '+dia+' mm dia'],['Concrete',SPEC_CONC.pile]];
+  if(len!=null) rows.push(['Design length',len+' m']);
+  if(head!=null){rows.push(['Pile head level',f3(head)+' m']); if(len!=null) rows.push(['Pile toe level',f3(head-len)+' m']);}
+  if(x){rows.push(['Main bars',x[0]+'T25, equally spaced']);rows.push(['Outer rings','T10 @ 175 ('+x[1]+' no.)']);rows.push(['Inner stiffener rings','T25 @ 2000 ('+x[2]+' no.)']);}
+  rows.push(['Cover','75 mm against natural ground']);
+  rows.push(['Reinforcement sheet',sheetNo(key)]);
+  return dsec('Piles',rows,'Pile length from sheet 56; the cage runs into the base by the anchorage shown on the pile sheet.',true);
+}
+function baseSpec(s){
+  if(s.pier){const p=s.pier;
+    return dsec('Base (pile cap)',[['Type and size',p.base+' · '+p.baseSize+' m'],['Thickness',f2(p.thk)+' m'],['Top of base',f3(p.level)+' m'],['Concrete',SPEC_CONC.main+' on '+SPEC_CONC.blind+' blinding'],
+      ['Main bars','T25 @ 100, top and bottom, both ways'],['Side bars','T16 @ 200'],['Shear links','T16 @ 600, staggered'],['Pier starter bars','Left in the base, bar and lap per pier sheet'],['Cover','50 mm from blinding, 50 mm sides'],['Reinforcement sheet',BASE_SHEET[p.base]]],
+      'Bar spacing read from the base sheets; bar counts and lengths are on the sheet.',false);}
+  const a=s.abut, A=a.name==='Abutment A';
+  return dsec('Abutment base (pile cap)',[['Size',A?'15.5 × 7.5 × 2.5 m':'15.5 × 7.5 × 2.75 m'],['Piles','6 at 1500 mm dia, 5.4 m and 4.5 m spacing'],['Blinding','100 mm, '+SPEC_CONC.blind],['Concrete',SPEC_CONC.main],
+    ...(A?[['Main bars','T25 @ 100, top and bottom (T1 and B1)'],['Side bars','T16 @ 200'],['Stools','T20 @ 1000']]:[]),['Cover','50 mm from blinding, 75 mm against ground'],['Reinforcement sheet',A?'73–74':'75']],
+    A?'Wall and stem bars are on sheets 73 and 74.':'Bars for this abutment are on sheet 75.',false);
+}
+function shaftSpec(s){
+  if(!s.pier) return '';
+  const n=s.pier.n, h=HOLLOW.find(x=>x.ps.includes(n));
+  if(h){
+    const rows=[['Section','Hollow, '+h.plan+', chamfered corners'],['Wall thickness',h.wall],['Void',h.vd],['Concrete',SPEC_CONC.main],['Main bars',h.lap?'T32, lap '+h.lap:'T32'],
+      ['Links','T12 @ 150 or @ 250 by section'],['Cross ties','T12 @ 1500'],['Link lap','600 mm'],['Tie slab bars','T16 @ 200'],['Cover','50 mm'],['Reinforcement sheets',h.sh]];
+    return dsec('Pier shaft',rows,'Bar counts and the section that takes @ 150 or @ 250 are on the sheets. Pier height is being changed by the designer.',false);
+  }
+  const rows=[['Section','Solid circular, 2 shafts of 2.2 m dia at 5.5 m c/c'],['Concrete',SPEC_CONC.main],['Main bars','78T25 (marks 01 and 02), lap 1250 mm'],['Outer links','T12 @ 175'],['Inner links','T20 @ 2000'],['Cover','50 mm'],
+    ['Tie beam',n===1?'None':'Yes, see sheet'],['Reinforcement sheets',ROUND_SHEET[n]||'']];
+  if(n===1) rows.splice(1,0,['Shaft height','14.0 m (sheet 78)']);
+  return dsec('Pier shaft',rows,'Read from the Pier 1 sheet; bar counts are the same pattern on the other twin piers but confirm on the pier sheet. Pier height is being changed by the designer.',false);
+}
+function capSpec(s){
+  if(!s.pier) return '';
+  const n=s.pier.n, round=!HOLLOW.some(x=>x.ps.includes(n));
+  if(!round) return dsec('Pier cap',[['Type','Type 2 or 2A, see sheet 45'],['Concrete',SPEC_CONC.main],['Cover','50 mm'],['Reinforcement sheet','77']],'Type 2 and 2A details are on sheets 45 and 77.',false);
+  const t=[1,20,21].includes(n)?'1A':'1 or 1A';
+  return dsec('Pier cap',[['Type',t],['Size','12.63 m long, 2.7 m wide, 3.45 m deep (Type 1) or 2.85 m deep (Type 1A)'],['Concrete',SPEC_CONC.main],['Links','T16 @ 150'],['Shear links','T12 @ 350'],['Side bars','T16 @ 200'],['Spacer bars','T25 @ 1000'],['Cover','50 mm'],['Sheets','44 (geometry), 76 (reinforcement)']],
+    'Type 1 is used twice and Type 1A five times across the seven twin piers; the sheets confirm which pier takes which.',false);
+}
 function renderDesign(){
   const s=curStruct(), els=elementsFor(s);
   let body='';
@@ -382,13 +439,19 @@ function renderDesign(){
     <dl class="kv"><dt>Base</dt><dd>${p.base} · ${esc(p.baseSize)} m</dd><dt>Shaft</dt><dd>${esc(p.shaft)}</dd><dt>Centre E</dt><dd>${f4(p.E)}</dd><dt>Centre N</dt><dd>${f4(p.N)}</dd>
     <dt>Top of base</dt><dd>${f3(p.level)}</dd><dt>Pile head (calc)</dt><dd>${f3(p.level-p.thk)}</dd><dt>Top of column (calc)</dt><dd>${f3(p.colTop)}</dd>${p.pend?`<dt>Pier height</dt><dd>Changing (new value not yet received)</dd>`:''}</dl>
     ${p.gradeFlag==='CHECK'?`<div class="warnbox">Level under query: base level plus column height is ${f2(Math.abs(p.gradeDiff))} m ${p.gradeDiff>0?'above':'below'} the 1.19% deck grade.</div>`:''}</section>`;
+  } else {
+    body+=`<section class="card"><b>${esc(s.label)}</b><dl class="kv"><dt>Centre E</dt><dd>${f4(s.abut.E)}</dd><dt>Centre N</dt><dd>${f4(s.abut.N)}</dd></dl></section>`;
   }
+  body+=pileSpec(s)+baseSpec(s)+shaftSpec(s)+capSpec(s);
+  body+=dsec('Concrete and cover',[['Piles',SPEC_CONC.pile],['Piers, caps, bases, abutments',SPEC_CONC.main],['Girders and crossheads','C40/50'],['Blinding',SPEC_CONC.blind],
+    ['Cover, foundations','50 mm from blinding, 75 mm against natural ground'],['Cover, piers, caps, abutments','50 mm'],['Cover tolerance','± 5 mm']],'General notes, sheet 27.',false);
   els.filter(e=>e.k==='pile'||e.k==='shaft').forEach(e=>{
-    body+=`<section class="card"><b>${esc(e.name)} coordinates</b><div class="hint">Tap a row to check that point.</div><div class="tablewrap"><table><thead><tr><th>${e.k==='pile'?'Pile':'Point'}</th><th>Easting</th><th>Northing</th></tr></thead><tbody>
-    ${(e.k==='pile'?e.pts.slice().sort((a,b)=>ptName(s,'pile',a.id).localeCompare(ptName(s,'pile',b.id),undefined,{numeric:true})):e.pts).map(q=>`<tr class="tap" data-go="${e.k}|${q.id}"><td>${esc(ptName(s,e.k,q.id))}</td><td>${f4(q.E)}</td><td>${f4(q.N)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    const k='d:'+e.name+' coordinates', o=S.open&&S.open[k]!=null?S.open[k]:false;
+    body+=`<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(e.name)} coordinates</span></summary><div class="accbody"><div class="hint">Tap a row to check that point.</div><div class="tablewrap"><table><thead><tr><th>${e.k==='pile'?'Pile':'Point'}</th><th>Easting</th><th>Northing</th></tr></thead><tbody>
+    ${(e.k==='pile'?e.pts.slice().sort((a,b)=>ptName(s,'pile',a.id).localeCompare(ptName(s,'pile',b.id),undefined,{numeric:true})):e.pts).map(q=>`<tr class="tap" data-go="${e.k}|${q.id}"><td>${esc(ptName(s,e.k,q.id))}</td><td>${f4(q.E)}</td><td>${f4(q.N)}</td></tr>`).join('')}</tbody></table></div></div></details>`;
   });
-  $('#view').innerHTML=body+
-   `<div class="hint">Pile numbers are the ones on the drawings (for example PR7-PL6).</div>`;
+  $('#view').innerHTML=body+`<div class="hint">Values are read from the drawing book. Pile numbers are the ones on the drawings (for example PR7-PL6).</div>`;
+  document.querySelectorAll('#view details.acc').forEach(d=>d.addEventListener('toggle',()=>{S.open=S.open||{};S.open[d.dataset.k]=d.open;saveLS('nithi_nav',Object.fromEntries(NAV_KEYS.map(k=>[k,S[k]])))}));
   $('#view').onclick=ev=>{const r=ev.target.closest('[data-go]');if(!r)return;const [k,id]=r.dataset.go.split('|');S.el=k;S.pt=id;S.tab='check';render()};
 }
 
@@ -613,7 +676,7 @@ function bpBars(dia,key){const x=REINF[key];if(!x)return {bars:'',links:''};retu
 /* ---------- construction method per pile: hand-dug or drilling rig ---------- */
 let METHOD=loadLS('nithi_method',{});
 const mKey=(s,id)=>s.key+'_'+id;
-function bpHasData(v){return !!v&&(Object.keys(v).some(k=>k!=='upd'&&k!=='log'&&v[k]!==''&&v[k]!=null)||(v.log||[]).some(x=>x.d||x.t))}
+function bpHasData(v){return !!v&&(Object.keys(v).some(k=>k!=='upd'&&k!=='log'&&k!=='pour'&&v[k]!==''&&v[k]!=null)||(v.log||[]).some(x=>x.d||x.t)||pourHas(v))}
 function getMethod(s,id){
   const m=METHOD[mKey(s,id)]; if(m==='hand'||m==='rig') return m;
   if(hdHasData(REC_VAL['rec_'+s.key+'_'+id])) return 'hand';
@@ -633,11 +696,80 @@ function renderMethodPick(){
   <dl class="kv"><dt>Hand-dug</dt><dd>Shaft dug in stages with a concrete lining cast about every 1 m</dd><dt>Drilling rig</dt><dd>Bored pile record: boring, steel casing, bore log</dd></dl></section>`;
   wireSwitch();
 }
+/* ---------- CONCRETE POUR LOG (load register) ---------- */
+function pourOf(v){ if(!v.pour) v.pour={start:'',finish:'',cout:'',loads:[]}; if(!v.pour.loads||!v.pour.loads.length) v.pour.loads=[{ms:'',me:'',vol:'',dt:'',slump:'',depth:'',rem:''}]; return v.pour }
+function pourHas(v){const p=v&&v.pour; return !!p&&(!!(p.start||p.finish||p.cout)||(p.loads||[]).some(l=>Object.values(l).some(x=>x)))}
+function pourTotals(v){let t=0; return (pourOf(v).loads).map(l=>{const n=parseNum(l.vol); if(n!=null) t+=n; return t})}
+function pourSum(v){const p=v&&v.pour; if(!p||!p.loads) return null; let t=0,any=false; p.loads.forEach(l=>{const n=parseNum(l.vol); if(n!=null){t+=n;any=true}}); return any?t:null}
+function pourStartDef(v){const p=pourOf(v); return p.start||((p.loads.find(l=>l.dt)||{}).dt)||''}
+function pourRefresh(v){const t=pourTotals(v); t.forEach((x,i)=>{const e=document.getElementById('pltot'+i); if(e) e.textContent=x.toFixed(1)}); const e=document.getElementById('plsum'); if(e) e.textContent=t.length?t[t.length-1].toFixed(1):'0.0'}
+const dtShow=x=>String(x||'').replace('T',' ');
+function pourText(v){
+  const p=pourOf(v), t=pourTotals(v);
+  return ['Concrete pour log:','  Pour start, time: '+(pourStartDef(v)||'-'),'  Pour finish, date/time: '+(dtShow(p.finish)||'-'),'  Casing removal, date/time: '+(dtShow(p.cout)||'-'),
+   ...p.loads.map((l,i)=>'  Load '+(i+1)+': mix '+(l.ms||'-')+' to '+(l.me||'-')+', '+(l.vol||'-')+' m3, discharge '+(l.dt||'-')+', total '+t[i].toFixed(1)+' m3, slump '+(l.slump||'-')+' mm'+(l.depth?', depth '+l.depth+' m':'')+(l.rem?' ('+l.rem+')':''))].join('\n');
+}
+/* minimal .xlsx writer (no library): stored zip + inline strings */
+const CRCT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const enc=new TextEncoder(), u16=n=>[n&255,(n>>8)&255], u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  const parts=[], cen=[]; let off=0;
+  files.forEach(f=>{
+    const nm=enc.encode(f.name), d=enc.encode(f.data), crc=crc32(d), sz=d.length;
+    const lh=Uint8Array.from([0x50,0x4b,3,4,...u16(20),...u16(0),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(sz),...u32(sz),...u16(nm.length),...u16(0)]);
+    parts.push(lh,nm,d);
+    cen.push(Uint8Array.from([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(sz),...u32(sz),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+sz;
+  });
+  const cl=cen.reduce((a,b)=>a+b.length,0);
+  const end=Uint8Array.from([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
+  return new Blob([...parts,...cen,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+const xe=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function pourSheetXml(name,v){
+  const p=pourOf(v), tot=pourTotals(v), C='ABCDEFGHI';
+  const cell=(c,r,val,st,num)=>{const ref=C[c]+r; if(val===''||val==null) return `<c r="${ref}" s="${st}"/>`; return num?`<c r="${ref}" s="${st}"><v>${val}</v></c>`:`<c r="${ref}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(val)}</t></is></c>`};
+  const rows=[], merges=[];
+  rows.push(`<row r="1">${cell(0,1,'Pile Ref No.: '+name,7)}</row>`);
+  merges.push('A1:I1');
+  const info=['Pour start, time: '+pourStartDef(v),'Pour finish, date/time: '+dtShow(p.finish),'Casing removal, date/time: '+dtShow(p.cout)];
+  rows.push(`<row r="2">${[0,1,2].map(g=>[0,1,2].map(k=>cell(g*3+k,2,k===0?info[g]:'',6)).join('')).join('')}</row>`);
+  [ 'A2:C2','D2:F2','G2:I2'].forEach(m=>merges.push(m));
+  const H=['Load No.','Mix start','Mix end','Load vol. (m3)','Discharge time','Total vol. (m3)','Slump (mm)','Measured depth (m)','Remarks'];
+  rows.push(`<row r="3" ht="32" customHeight="1">${H.map((h,i)=>cell(i,3,h,1)).join('')}</row>`);
+  p.loads.forEach((l,i)=>{const r=4+i, nv=parseNum(l.vol), ns=parseNum(l.slump), nd=parseNum(l.depth);
+    rows.push(`<row r="${r}">${cell(0,r,i+1,2,true)}${cell(1,r,l.ms,2)}${cell(2,r,l.me,2)}${cell(3,r,nv!=null?nv:l.vol,3,nv!=null)}${cell(4,r,l.dt,2)}${cell(5,r,nv!=null||tot[i]?+tot[i].toFixed(1):'',3,true)}${cell(6,r,ns!=null?ns:l.slump,2,ns!=null)}${cell(7,r,nd!=null?nd:l.depth,4,nd!=null)}${cell(8,r,l.rem,5)}</row>`)});
+  const W=[9,15,12,12,12,12,12,18,24];
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells></worksheet>`;
+}
+function pourXlsx(list){ // list: [{name,v}]
+  const used={}; const names=list.map(x=>{let n=String(x.name).replace(/[\\\/?*\[\]:]/g,'-').slice(0,28)||'Pile'; let k=n,i=2; while(used[k.toLowerCase()]) k=n+'_'+(i++); used[k.toLowerCase()]=1; return k});
+  const al=(h,extra)=>`<alignment horizontal="${h}" vertical="center"${extra||''}/>`;
+  const xf=(nf,font,fill,border,al_)=>`<xf numFmtId="${nf}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">${al_}</xf>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="0.0"/><numFmt numFmtId="165" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">${[
+    xf(0,0,0,0,''),xf(0,1,2,1,al('center',' wrapText="1"')),xf(0,0,0,1,al('center')),xf(164,0,0,1,al('center')),xf(165,0,0,1,al('center')),xf(0,0,0,1,al('left',' wrapText="1"')),xf(0,0,0,1,al('left')),xf(0,1,0,0,al('left'))].join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const files=[
+   {name:'[Content_Types].xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${list.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`},
+   {name:'_rels/.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+   {name:'xl/workbook.xml',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`},
+   {name:'xl/_rels/workbook.xml.rels',data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${list.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${list.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+   {name:'xl/styles.xml',data:styles},
+   ...list.map((x,i)=>({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:pourSheetXml(x.name,x.v)}))];
+  return zipStore(files);
+}
+function savePour(list,fname){
+  try{const url=URL.createObjectURL(pourXlsx(list)); const a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000); return true}catch(e){return false}
+}
+function pourAll(){
+  const out=[]; structures.forEach(s=>{(s.pier?s.pier.piles:s.abut.piles).forEach(p=>{const v=BP_VAL['bp_'+s.key+'_'+p.id]; if(v&&pourHas(v)) out.push({name:pileRecord(s,p).no,v})})}); return out;
+}
+
 function bpCalc(r,q,v){
   const g=x=>(v[x]!=null&&v[x]!=='')?v[x]:'';
   const ground=bnum(g('ground')), cut=bnum(g('cutoff')!==''?g('cutoff'):(r.head!=null?r.head:'')), toe=bnum(g('toe'));
   const pen=(ground!=null&&toe!=null)?ground-toe:null, hole=(cut!=null&&toe!=null)?cut-toe:null;
-  const dv=r.len!=null?Math.PI*Math.pow(q.dia/2000,2)*r.len:null, mv=bnum(g('vol'));
+  const dv=r.len!=null?Math.PI*Math.pow(q.dia/2000,2)*r.len:null, mv=bnum(g('vol'))!=null?bnum(g('vol')):pourSum(v);
   const ratio=(dv&&mv!=null)?mv/dv:null;
   return {ground,cut,toe,pen,hole,dv,mv,ratio};
 }
@@ -656,7 +788,7 @@ function bpText(s,q,r,v){
   'Boring started: '+f('bstart'),'Boring ended: '+f('bend'),'Steel casing size (mm): '+f('csize')+'  length (m): '+f('clen')+'  top level (m): '+f('ctop'),
   'Reinforcement No./bar size: '+(f('bars')!=='-'?f('bars'):bpBars(q.dia,s.key).bars)+'  length (m): '+f('cage')+'  links: '+(f('links')!=='-'?f('links'):bpBars(q.dia,s.key).links),
   'Concreting method: '+f('meth'),'Concrete grade: '+(f('grade')!=='-'?f('grade'):'C25/30'),'Vol. of concrete cast (m3): '+f('vol'),'Design volume (m3): '+(c.dv!=null?c.dv.toFixed(2):'-'),
-  'No. of cubes: '+f('cubes'),'Test cube ref: '+f('cuberef'),'Bore log (depth, soil):',lg,'Comments: '+f('comments')].join('\n');
+  'No. of cubes: '+f('cubes'),'Test cube ref: '+f('cuberef'),'Bore log (depth, soil):',lg,pourText(v),'Comments: '+f('comments')].join('\n');
 }
 function bpCsv(){
   const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
@@ -664,7 +796,7 @@ function bpCsv(){
   const rows=[H];
   structures.forEach(s=>{(s.pier?s.pier.piles:s.abut.piles).forEach(p=>{
     const v=BP_VAL['bp_'+s.key+'_'+p.id]; if(!v) return;
-    const has=Object.keys(v).some(k=>k!=='upd'&&k!=='log'&&v[k]!=='')||(v.log||[]).some(x=>x.d||x.t); if(!has) return;
+    const has=Object.keys(v).some(k=>k!=='upd'&&k!=='log'&&k!=='pour'&&v[k]!=='')||(v.log||[]).some(x=>x.d||x.t)||pourHas(v); if(!has) return;
     const r=pileRecord(s,p), c=bpCalc(r,p,v), g=x=>v[x]!=null?v[x]:'', b=bpBars(p.dia,s.key);
     rows.push([r.no,p.dia,g('casting'),g('ground'),g('cutoff')!==''?g('cutoff'):(r.head!=null?r.head.toFixed(3):''),g('toe'),c.pen!=null?c.pen.toFixed(3):'',c.hole!=null?c.hole.toFixed(3):'',g('bstart'),g('bend'),g('csize'),g('clen'),g('ctop'),g('bars')!==''?g('bars'):b.bars,g('cage'),g('links')!==''?g('links'):b.links,g('meth'),g('grade')!==''?g('grade'):'C25/30',g('vol'),c.dv!=null?c.dv.toFixed(2):'',g('cubes'),g('cuberef'),(v.log||[]).filter(x=>x.d||x.t).map(x=>(x.d||'')+' m: '+(x.t||'')).join('; '),g('comments')]);
   });});
@@ -685,6 +817,7 @@ function renderBored(){
   const names=piles.map(x=>({id:x.id,n:bookPileName(s,x)})).sort((a,b)=>a.n.localeCompare(b.n,undefined,{numeric:true}));
   const key='bp_'+s.key+'_'+q.id; if(!BP_VAL[key]) BP_VAL[key]={}; const v=BP_VAL[key];
   if(!v.log||!v.log.length) v.log=[{d:'',t:''},{d:'',t:''},{d:'',t:''},{d:'',t:''},{d:'',t:''},{d:'',t:''}];
+  const pr=pourOf(v), ptot=pourTotals(v);
   const val=(id,def)=>(v[id]!=null&&v[id]!=='')?v[id]:(def==null?'':def);
   const fld=(id,lab,def,type,ph)=>`<div><label for="${id}">${lab}</label><input id="${id}" data-b="${id}" ${type?'type="'+type+'"':'inputmode="text"'} value="${esc(val(id,def))}" placeholder="${ph||''}" autocomplete="off"></div>`;
   const nf=(id,lab,def,ph)=>`<div><label for="${id}">${lab}</label><input id="${id}" data-b="${id}" inputmode="decimal" value="${esc(val(id,def))}" placeholder="${ph||''}" autocomplete="off"></div>`;
@@ -710,6 +843,18 @@ function renderBored(){
   <div class="lab">Concreting</div>
   <div><label for="meth">Concreting method</label><select id="meth" data-b="meth">${['','Dry','Tremie'].map(o=>`<option value="${o}"${val('meth')===o?' selected':''}>${o||'Select'}</option>`).join('')}</select></div>
   ${fld('grade','Concrete grade (N/mm²)','C25/30',null,'')}${nf('vol','Vol. of concrete cast (m³)','','')}${nf('cubes','No. of cubes taken','','')}${fld('cuberef','Test cube ref. no.','',null,'')}</section>
+  <section class="card"><b>Concrete pour log</b><div class="hint">One entry for each truck. Total volume is added up for you. Export it as an Excel sheet at the bottom of this section.</div>
+  <div class="g2"><div class="full"><label for="pl_start">Pour start, time</label><input id="pl_start" data-pb="start" type="time" value="${esc(pourStartDef(v))}"></div>
+  <div class="full"><label for="pl_fin">Pour finish, date / time</label><input id="pl_fin" data-pb="finish" type="datetime-local" value="${esc(pr.finish)}"></div>
+  <div class="full"><label for="pl_cout">Casing removal, date / time</label><input id="pl_cout" data-pb="cout" type="datetime-local" value="${esc(pr.cout)}"></div></div>
+  ${pr.loads.map((l,i)=>`<div class="plc"><div class="row"><b>Load ${i+1}</b><span class="tiny">Total <span id="pltot${i}">${ptot[i].toFixed(1)}</span> m³</span><button class="btn ghost sm" data-pldel="${i}" aria-label="Remove load ${i+1}">Remove</button></div>
+   <div class="g2"><div><label>Mix start</label><input type="time" data-pl="ms" data-i="${i}" value="${esc(l.ms)}"></div><div><label>Mix end</label><input type="time" data-pl="me" data-i="${i}" value="${esc(l.me)}"></div>
+   <div><label>Load vol. (m³)</label><input inputmode="decimal" data-pl="vol" data-i="${i}" value="${esc(l.vol)}"></div><div><label>Discharge time</label><input type="time" data-pl="dt" data-i="${i}" value="${esc(l.dt)}"></div>
+   <div><label>Slump (mm)</label><input inputmode="decimal" data-pl="slump" data-i="${i}" value="${esc(l.slump)}"></div><div><label>Measured depth (m)</label><input inputmode="decimal" data-pl="depth" data-i="${i}" value="${esc(l.depth)}"></div>
+   <div class="full"><label>Remarks</label><input data-pl="rem" data-i="${i}" value="${esc(l.rem)}" placeholder="e.g. Measured after discharge"></div></div></div>`).join('')}
+  <button class="btn ghost" id="pladd" style="margin-top:10px">Add a load</button>
+  <dl class="kv"><dt>Total concrete in loads</dt><dd><span id="plsum">${ptot.length?ptot[ptot.length-1].toFixed(1):'0.0'}</span> m³</dd></dl>
+  <button class="btn" id="plexp">Export this pile's pour log (.xlsx)</button><button class="btn ghost" id="plexpall" style="margin-top:8px">Export pour logs for all piles (.xlsx)</button><div class="hint" id="plmsg"></div></section>
   <section class="card"><b>Bore log</b><div class="hint">Depth (m) and soil description, top to bottom.</div>
   ${v.log.map((x,i)=>`<div class="row"><input data-lg="d" data-i="${i}" inputmode="decimal" placeholder="Depth (m)" value="${esc(x.d)}" style="flex:0 0 100px" aria-label="Depth ${i+1}"><input data-lg="t" data-i="${i}" placeholder="Soil description" value="${esc(x.t)}" aria-label="Soil ${i+1}"></div>`).join('')}
   <button class="btn ghost" id="bpadd">Add a row</button></section>
@@ -723,9 +868,16 @@ function renderBored(){
   const stamp=()=>{v.upd=new Date().toISOString().slice(0,10);saveLS('nithi_bp',BP_VAL)};
   const onchg=e=>{const t=e.target;
     if(t.dataset.b){v[t.dataset.b]=t.value;stamp();$('#bpcalc').innerHTML=bpCalcHtml(r,q,v)}
-    else if(t.dataset.lg){const i=+t.dataset.i;v.log[i][t.dataset.lg]=t.value;stamp()}};
+    else if(t.dataset.lg){const i=+t.dataset.i;v.log[i][t.dataset.lg]=t.value;stamp()}
+    else if(t.dataset.pb){v.pour[t.dataset.pb]=t.value;stamp()}
+    else if(t.dataset.pl){const i=+t.dataset.i;v.pour.loads[i][t.dataset.pl]=t.value;stamp();pourRefresh(v);$('#bpcalc').innerHTML=bpCalcHtml(r,q,v)}};
   $('#view').oninput=onchg; $('#view').onchange=onchg;
   $('#bpadd').onclick=()=>{v.log.push({d:'',t:''});stamp();render()};
+  $('#pladd').onclick=()=>{const prev=v.pour.loads[v.pour.loads.length-1]||{};v.pour.loads.push({ms:'',me:'',vol:'',dt:'',slump:prev.slump||'',depth:'',rem:''});stamp();render()};
+  document.querySelectorAll('[data-pldel]').forEach(b=>b.onclick=()=>{if(v.pour.loads.length>1)v.pour.loads.splice(+b.dataset.pldel,1);else v.pour.loads=[{ms:'',me:'',vol:'',dt:'',slump:'',depth:'',rem:''}];stamp();render()});
+  const fn=d=>'nithi-pour-log-'+d+'-'+new Date().toISOString().slice(0,10)+'.xlsx';
+  $('#plexp').onclick=()=>{$('#plmsg').textContent=savePour([{name:r.no,v}],fn(r.no))?'Saved to your downloads.':'This screen cannot save files. Open the installed app and try again.'};
+  $('#plexpall').onclick=()=>{const l=pourAll();$('#plmsg').textContent=!l.length?'No pour logs filled in yet.':savePour(l,fn('all-piles'))?'Saved '+l.length+' pile sheet'+(l.length>1?'s':'')+' to your downloads.':'This screen cannot save files. Open the installed app and try again.'};
   $('#bpexp').onclick=exportBP;
   $('#bpcp').onclick=async()=>{try{await navigator.clipboard.writeText(bpText(s,q,r,v));$('#bpmsg').textContent='Copied.'}catch(e){$('#bpmsg').textContent='Copy not allowed here.'}};
 }

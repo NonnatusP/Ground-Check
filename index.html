@@ -217,7 +217,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.21'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.22'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -385,7 +385,7 @@ const ROUND_SHEET={1:'78',2:'79–80',3:'81',18:'93',19:'94',20:'95',21:'96'};
 const BASE_SHEET={B1:'97',B2:'98',B3:'99',B4:'100',B5:'101',B6:'102'};
 function dsec(title,rows,note,open){
   const k='d:'+title, o=S.open&&S.open[k]!=null?S.open[k]:open;
-  return `<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(title)}</span></summary><div class="accbody"><dl class="kv">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${note?`<div class="hint">${esc(note)}</div>`:''}</div></details>`;
+  return `<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(title)}</span></summary><div class="accbody"><dl class="kv">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div></details>`;
 }
 function pileSpec(s){
   const key=s.key, dia=(s.pier?s.pier.piles:s.abut.piles)[0].dia, n=(s.pier?s.pier.piles:s.abut.piles).length;
@@ -450,7 +450,7 @@ function renderDesign(){
     body+=`<details class="card acc" data-k="${esc(k)}"${o?' open':''}><summary><span class="at">${esc(e.name)} coordinates</span></summary><div class="accbody"><div class="hint">Tap a row to check that point.</div><div class="tablewrap"><table><thead><tr><th>${e.k==='pile'?'Pile':'Point'}</th><th>Easting</th><th>Northing</th></tr></thead><tbody>
     ${(e.k==='pile'?e.pts.slice().sort((a,b)=>ptName(s,'pile',a.id).localeCompare(ptName(s,'pile',b.id),undefined,{numeric:true})):e.pts).map(q=>`<tr class="tap" data-go="${e.k}|${q.id}"><td>${esc(ptName(s,e.k,q.id))}</td><td>${f4(q.E)}</td><td>${f4(q.N)}</td></tr>`).join('')}</tbody></table></div></div></details>`;
   });
-  $('#view').innerHTML=body+`<div class="hint">Values are read from the drawing book. Pile numbers are the ones on the drawings (for example PR7-PL6).</div>`;
+  $('#view').innerHTML=body;
   document.querySelectorAll('#view details.acc').forEach(d=>d.addEventListener('toggle',()=>{S.open=S.open||{};S.open[d.dataset.k]=d.open;saveLS('nithi_nav',Object.fromEntries(NAV_KEYS.map(k=>[k,S[k]])))}));
   $('#view').onclick=ev=>{const r=ev.target.closest('[data-go]');if(!r)return;const [k,id]=r.dataset.go.split('|');S.el=k;S.pt=id;S.tab='check';render()};
 }
@@ -890,8 +890,7 @@ function renderSettings(){
     ${[['pile','Pile position (centre)'],['shaft','Shaft corner position'],['centre','Pier centre position'],['level','Level (all elements)']].map(([k,l])=>`<div><label for="t_${k}">${l}</label><input class="num" id="t_${k}" inputmode="numeric" value="${tol[k]}"></div>`).join('')}
     <button class="btn" id="tsave">Save tolerances</button></section>
   <section class="card"><b>Readings</b><div class="hint">Readings are kept on this phone only. Export a CSV regularly: clearing the browser site data or uninstalling the app removes them.</div>
-    <button class="btn ${S.confirmClear?'danger':'ghost'}" id="clr" ${readings.length?'':'disabled'}>${S.confirmClear?'Tap again to delete all '+readings.length+' readings':'Delete all readings'}</button></section>
-  <section class="card"><b>About the design data</b><div class="hint">Coordinates come from the Nithi setting-out DWG and the pier dimension workbook. Pile head and column top levels are calculated from the elevation sheets and the base thickness, not read from a pile drawing. Piers 5, 8, 10 and 11 use the designer's revised base levels of 19 Nov 2026 (not yet on an issued drawing). Piers 5 and 8 are still under query; Piers 3, 13 and 18 are waiting on the designer's answer on the bearing allowance.</div></section>`;
+    <button class="btn ${S.confirmClear?'danger':'ghost'}" id="clr" ${readings.length?'':'disabled'}>${S.confirmClear?'Tap again to delete all '+readings.length+' readings':'Delete all readings'}</button></section>`;
   $('#tsave').onclick=()=>{['pile','shaft','centre','level'].forEach(k=>{const v=parseNum($('#t_'+k).value);if(v!=null&&v>=0)tol[k]=v});saveLS('nithi_tol',tol);$('#tsave').textContent='Saved'};
   $('#clr').onclick=()=>{if(S.confirmClear){clearReadings();S.confirmClear=false}else S.confirmClear=true;render()};
 }

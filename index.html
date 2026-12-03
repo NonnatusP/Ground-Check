@@ -269,7 +269,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.33'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.34'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -670,8 +670,13 @@ function hdSeedApply(){
   structures.forEach(s=>{(s.pier?s.pier.piles:s.abut.piles).forEach(p=>{
     const sd=HD_SEED[bookPileName(s,p)]; if(!sd) return;
     const key='rec_'+s.key+'_'+p.id, cur=REC_VAL[key];
-    if(cur&&(cur.seeded||hdHasData(cur))) return;
-    REC_VAL[key]=Object.assign({},cur||{},{open:sd.open,start:sd.start||'',meth:'Hand dug',status:'Digging',seeded:1,stages:JSON.parse(JSON.stringify(sd.stages))}); ch=true;
+    if(cur&&cur.seeded) return;
+    const seedRows=JSON.parse(JSON.stringify(sd.stages));
+    if(cur&&hdHasData(cur)){
+      const mine=(cur.stages||[]).filter(x=>x.d||x.a||x.s||x.m||x.g||x.q||x.c), have={}; mine.forEach(x=>{if(x.d) have[x.d]=1});
+      cur.stages=mine.concat(seedRows.filter(x=>!have[x.d])).sort((a,b)=>(a.d||'9999').localeCompare(b.d||'9999'));
+      if(!cur.open) cur.open=sd.open; if(!cur.start&&sd.start) cur.start=sd.start; if(!cur.meth) cur.meth='Hand dug'; if(!cur.status) cur.status='Digging'; cur.seeded=1; ch=true;
+    } else { REC_VAL[key]=Object.assign({},cur||{},{open:sd.open,start:sd.start||'',meth:'Hand dug',status:'Digging',seeded:1,stages:seedRows}); ch=true; }
   })});
   if(ch) saveLS('nithi_rec',REC_VAL);
 }

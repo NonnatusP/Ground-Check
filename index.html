@@ -269,7 +269,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.36'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.37'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -426,7 +426,7 @@ function renderLog(){
 
 /* ---------- DESIGN ---------- */
 /* ---------- DESIGN SPECIFICATION (read from the drawing book) ---------- */
-const SPEC_CONC={pile:'C25/30',main:'C32/40',blind:'C12/15'};
+const SPEC_CONC={pile:'C30/20',main:'C32/40',blind:'C12/15'};
 const HOLLOW=[
  {ps:[4,17],plan:'3.2 × 6.0 m',wall:'550 mm',vd:'2.1 × 4.9 m',sh:'82–83'},
  {ps:[5,15,16],plan:'3.8 × 6.0 m',wall:'600 mm',vd:'2.6 × 4.8 m',sh:'84–86'},
@@ -534,7 +534,7 @@ function pileRecord(s,q){
   const sheet=isP?(103+s.pier.n):(s.abut.name==='Abutment A'?'103':'125');
   return {
     structure:s.label+(isP?' · base '+s.pier.base+' '+s.pier.baseSize+' m':''),
-    no:bookPileName(s,q), dia:q.dia, conc:'C25/30 (bored cast in-situ pile, note 5.3.3)',
+    no:bookPileName(s,q), dia:q.dia, conc:'C30/20 (design mix, concrete lab)',
     head, len, toe, main:b.main, spiral:b.spiral, cover:'75 mm against natural ground (note 6.2.1)',
     sheet:'Pile reinforcement sheet '+sheet+' (verify)', E:q.E, N:q.N
   };
@@ -571,11 +571,11 @@ function hdVals(s,q,r,v){
   const rows=(v.stages||[]).map((x,i)=>{
     const has=!!(x.d||x.a||x.s||x.m||x.g||x.q||x.c); const sd=bnum(x.s), cn=bnum(x.c); let st=x.s||'';
     if(has){ if(cn!=null){ st=seen?Math.round((cn-cum)*1000)/1000:''; cum=cn } else { cum=Math.round((cum+(sd||0))*1000)/1000 } last=cum; seen=true }
-    return {n:i+1,date:x.d||'',act:x.a||'',stage:st,cum:has?cum:'',dia:x.m||'',strata:x.g||'',qual:x.q||'',has};
+    return {n:i+1,prim:cn!=null,date:x.d||'',act:x.a||'',stage:st,cum:has?cum:'',dia:x.m||'',strata:x.g||'',qual:x.q||'',has};
   });
   const dv=Math.PI*Math.pow(q.dia/2000,2)*(r.len!=null?r.len:0);
   const x=REINF[s.key];
-  const f={recno:g('recno'),rdate:g('rdate'),conc:g('conc','C25/30'),head:r.head!=null?r.head.toFixed(3):'',dia:String(q.dia),toe:g('toe',r.toe!=null?r.toe.toFixed(3):''),
+  const f={recno:g('recno'),rdate:g('rdate'),conc:g('conc','C30/20'),head:r.head!=null?r.head.toFixed(3):'',dia:String(q.dia),toe:g('toe',r.toe!=null?r.toe.toFixed(3):''),
     dlen:r.len!=null?String(r.len):'',alen:g('alen'),lining:g('lining','Concrete lining, cast every 1 m'),cage:g('cage',r.len!=null?String(r.len):''),bars:g('bars',x?x[0]+'T25':''),
     start:g('start'),end:g('end'),depth:g('depth',last!=null?String(last):''),meth:g('meth'),open:g('open'),spec:g('spec'),
     cfab:g('cfab'),cinst:g('cinst'),csec:g('csec'),cjoint:g('cjoint'),ccover:g('ccover','75'),cspacer:g('cspacer'),cinsp:g('cinsp'),
@@ -683,6 +683,7 @@ function hdSeedApply(){
   if(ch) saveLS('nithi_rec',REC_VAL);
 }
 hdSeedApply();
+function xlF(ref,st,kind,val){const f=xe(kind.replace(/^fs?:/,'')); if(val===''||val==null||(typeof val==='number'&&isNaN(val))||kind[1]==='s') return `<c r="${ref}" s="${st}" t="str"><f>${f}</f><v>${xe(val==null?'':String(val))}</v></c>`; return `<c r="${ref}" s="${st}"><f>${f}</f><v>${val}</v></c>`}
 function hdFormSheetXml(name,o){
   const {f,rows,calc}=hdVals(o.s,o.p,o.r,o.v), r=o.r, C='ABCDEFGHIJ', cells={}, merges=[], ht={};
   const put=(c,rw,val,st,kind)=>{(cells[rw]=cells[rw]||{})[c]={val,st,kind}};
@@ -700,14 +701,24 @@ function hdFormSheetXml(name,o){
   row6(7,['Lining Type',f.lining],['Rebar Cage Length (m)',f.cage],['Main Reinforcement\n(Bar Size/No.)',f.bars],29.4);
   span(0,9,8,'2. PILE EXCAVATION RECORD',33); ht[8]=19.95;
   row6(9,['Excavation Start',d2(f.start)],['Excavation Completion Date',d2(f.end)],['Actual Shaft Depth (m)',f.depth],19.95,36);
+  const nz=x=>{const n=parseNum(String(x==null?'':x)); return (n!=null&&!isNaN(n))?n:null};
+  const hs=rows.filter(x=>x.has), N=Math.max(34,hs.length), lastR=13+N;
+  { const dia=nz(f.dia), hd=nz(f.head), te=nz(f.toe), dl=nz(f.dlen);
+    if(dia!=null) put(5,5,dia,35,'n');
+    if(hd!=null) put(1,6,hd,35,'n'); if(te!=null) put(5,6,te,35,'n');
+    if(dl!=null) put(9,5,dl,35,(hd!=null&&te!=null&&Math.abs(hd-te-dl)<0.0015)?'f:ROUND(B6-F6,3)':'n');
+    const dn=nz(f.depth); if(hs.length){ if(o.v.depth!=null&&o.v.depth!==''&&dn!=null) put(9,9,dn,36,'n'); else put(9,9,dn!=null?dn:'',36,'f:LOOKUP(9.99E+307,E14:E'+lastR+')') } }
   put(0,10,'Excavation Method',34);span(1,3,10,f.meth,35);put(4,10,'Shaft Opening Level (m)',36);span(5,7,10,f.open,35);put(8,10,'',35);put(9,10,'',35); ht[10]=26;
   span(0,3,11,'Special Excavation Measures\n(Collapse, Water Ingress, Running Sand, Boulders, Obstructions)',34); span(4,9,11,f.spec,35); ht[11]=27.6;
   span(0,9,12,'3. STAGED EXCAVATION AND CONCRETE LINING RECORD',33); ht[12]=19.95;
   [['No.',0,0],['Date',1,1],['Activity\n(Excavation/\nLining)',2,2],['Stage Depth\n(m)',3,3],['Cumulative Depth\n(m)',4,4],['Measured\nPile Dia.\n(mm)',5,5],['Ground Strata and\nGroundwater Conditions',6,8],['Quality Record\n(Verticality/Diameter/\nLining)',9,9]].forEach(h=>span(h[1],h[2],13,h[0],34)); ht[13]=36.6;
-  const hs=rows.filter(x=>x.has), N=Math.max(34,hs.length);
   for(let i=0;i<N;i++){const rw=14+i,x=hs[i]; ht[rw]=19.95; put(0,rw,i+1,35,'n');
     if(x){const sn=x.stage===''?null:+x.stage, dn=parseNum(String(x.dia||''));
-      put(1,rw,d2(x.date),35);put(2,rw,x.act,35);put(3,rw,sn==null||isNaN(sn)?'':+sn.toFixed(2),39,sn==null||isNaN(sn)?'':'n');put(4,rw,x.cum===''?'':+(+x.cum).toFixed(2),39,x.cum===''?'':'n');
+      put(1,rw,d2(x.date),35);put(2,rw,x.act,35);const sv=sn==null||isNaN(sn)?'':+sn.toFixed(2), cv=x.cum===''?'':+(+x.cum).toFixed(2);
+      if(i>0&&x.prim&&cv!=='') put(3,rw,sv,39,'f:IF(AND(ISNUMBER(E'+rw+'),ISNUMBER(E'+(rw-1)+')),ROUND(E'+rw+'-E'+(rw-1)+',3),"")');
+      else put(3,rw,sv,39,sv===''?'':'n');
+      if(!x.prim&&cv!==''&&hs.some(y=>y.has)) put(4,rw,cv,39,i===0?'f:IF(ISNUMBER(D'+rw+'),D'+rw+',0)':'f:IF(ISNUMBER(D'+rw+'),ROUND(E'+(rw-1)+'+D'+rw+',3),E'+(rw-1)+')');
+      else put(4,rw,cv,39,cv===''?'':'n');
       put(5,rw,dn!=null&&!isNaN(dn)?dn:x.dia,35,dn!=null&&!isNaN(dn)?'n':'');span(6,8,rw,x.strata,35);put(9,rw,x.qual,35)}
     else{for(let c=1;c<6;c++) put(c,rw,'',35); span(6,8,rw,'',35); put(9,rw,'',35)}}
   let rw=14+N;
@@ -718,12 +729,17 @@ function hdFormSheetXml(name,o){
   span(0,3,rw,'Cage Installation Inspection (Verticality, Level, Centring, Joint Quality)',34); span(4,9,rw,f.cinsp,35); ht[rw]=39; rw++;
   span(0,9,rw,'5. CONCRETING RECORD',33); ht[rw]=19.95; rw++;
   row6(rw++,['Pour Date',d2(f.pdate)],['Placing Method',f.pmeth],['Slump (mm)',f.slump],19.95);
-  row6(rw++,['Design Vol. (m³)',f.dvol],['Actual Concrete Volume (m³)',f.avol],['Cube Test Sets (No.)',f.cubes],19.95);
-  row6(rw++,['Pour Start Time',f.pstart],['Pour Finish Time',f.pfinish],['Concrete Volume Ratio',calc.ratio!=null?calc.ratio.toFixed(2):''],19.95);
+  const rV=rw; row6(rw++,['Design Vol. (m³)',f.dvol],['Actual Concrete Volume (m³)',f.avol],['Cube Test Sets (No.)',f.cubes],19.95);
+  { const dv=nz(f.dvol), av=nz(f.avol), cu=nz(f.cubes), dia=nz(f.dia), dl=nz(f.dlen);
+    if(dv!=null) put(1,rV,dv,35,(o.v.dvol==null||o.v.dvol==='')&&dia!=null&&dl!=null?'f:ROUND(PI()*(F5/2000)^2*J5,2)':'n');
+    if(av!=null) put(5,rV,av,35,'n'); if(cu!=null) put(9,rV,cu,35,'n'); }
+  const rR=rw; row6(rw++,['Pour Start Time',f.pstart],['Pour Finish Time',f.pfinish],['Concrete Volume Ratio',calc.ratio!=null?calc.ratio.toFixed(2):''],19.95);
+  if(calc.ratio!=null) put(9,rR,+calc.ratio.toFixed(2),35,'f:IF(AND(ISNUMBER(F'+rV+'),ISNUMBER(B'+rV+'),B'+rV+'<>0),ROUND(F'+rV+'/B'+rV+',2),"")');
   span(0,3,rw,'Concreting Problems and Remedial Action\n(Pipe Blockage, Segregation, Pile Discontinuity)',34); span(4,9,rw,f.cprob,35); ht[rw]=39; rw++;
   span(0,5,rw,'CONTRACTOR:                      \nDATE:',37); span(6,9,rw,'INSPECTOR:                          \nDATE:',37); ht[rw]=42.6;
   const W=[14.9,11.4,14.7,11,23.1,11.6,12.8,5.2,19.9,20.6];
   const xml=Object.keys(cells).map(Number).sort((a,b)=>a-b).map(R=>`<row r="${R}"${ht[R]?` ht="${ht[R]}" customHeight="1"`:''}>${Object.keys(cells[R]).map(Number).sort((a,b)=>a-b).map(c=>{const k=cells[R][c],ref=C[c]+R;
+    if(k.kind&&k.kind.startsWith('f:')) return xlF(ref,k.st,k.kind,k.val);
     if(k.val===''||k.val==null) return `<c r="${ref}" s="${k.st}"/>`;
     return k.kind==='n'?`<c r="${ref}" s="${k.st}"><v>${k.val}</v></c>`:`<c r="${ref}" s="${k.st}" t="inlineStr"><is><t xml:space="preserve">${xe(k.val)}</t></is></c>`}).join('')}</row>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${xml}</sheetData><mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells><pageMargins left="0.4" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
@@ -753,7 +769,7 @@ function renderHand(){
   <div class="tiny">${esc(HD_PROJECT)} · ${esc(HD_CONTRACTOR)}</div><dl class="kv"><dt>Pile No. on Layout Plan</dt><dd>${r.no}</dd><dt>Pile Diameter</dt><dd>${r.dia} mm</dd><dt>Pile Head Level</dt><dd>${r.head!=null?r.head.toFixed(3)+' m (calc)':'—'}</dd><dt>Design Pile Length</dt><dd>${r.len!=null?r.len.toFixed(1)+' m':'—'}</dd></dl>
   ${fld('recno','Record No.','','')}${fld('rdate','Record date','date','')}</section>
   <section class="card"><b>1. Pile details</b>
-  ${fld('conc','Concrete Class','', '', 'C25/30')}${nf('toe','Pile Toe Level (m)',F.toe,'')}${nf('alen','Actual Pile Length (m)',F.alen,'')}${fld('lining','Lining Type','','',F.lining)}${nf('cage','Rebar Cage Length (m)',F.cage,'')}${fld('bars','Main Reinforcement (Bar Size/No.)','',F.bars,F.bars)}
+  ${fld('conc','Concrete Class','', '', 'C30/20')}${nf('toe','Pile Toe Level (m)',F.toe,'')}${nf('alen','Actual Pile Length (m)',F.alen,'')}${fld('lining','Lining Type','','',F.lining)}${nf('cage','Rebar Cage Length (m)',F.cage,'')}${fld('bars','Main Reinforcement (Bar Size/No.)','',F.bars,F.bars)}
   </section>
   <section class="card"><b>2. Pile excavation record</b>
   ${fld('start','Excavation Start','date','')}${fld('end','Excavation Completion Date','date','')}${fld('meth','Excavation Method','','')}${nf('open','Shaft Opening Level (m)','','e.g. 1280.711')}${nf('depth','Actual Shaft Depth (m)',F.depth,'')}${fld('spec','Special Excavation Measures (collapse, water ingress, running sand, boulders, obstructions)','','')}
@@ -917,7 +933,7 @@ function bpText(s,q,r,v){
   'Ground Level: '+f('ground'),'Cut-Off Level: '+(f('cutoff')!=='-'?f('cutoff'):n(c.cut)),'Toe Level: '+f('toe'),'Penetration: '+n(c.pen),'Hole depth: '+n(c.hole),
   'Boring started: '+f('bstart'),'Boring ended: '+f('bend'),'Steel casing size (mm): '+f('csize')+'  length (m): '+f('clen')+'  top level (m): '+f('ctop'),
   'Reinforcement No./bar size: '+(f('bars')!=='-'?f('bars'):bpBars(q.dia,s.key).bars)+'  length (m): '+f('cage')+'  links: '+(f('links')!=='-'?f('links'):bpBars(q.dia,s.key).links),
-  'Concreting method: '+f('meth'),'Concrete grade: '+(f('grade')!=='-'?f('grade'):'C25/30'),'Vol. of concrete cast (m3): '+f('vol'),'Design volume (m3): '+(c.dv!=null?c.dv.toFixed(2):'-'),
+  'Concreting method: '+f('meth'),'Concrete grade: '+(f('grade')!=='-'?f('grade'):'C30/20'),'Vol. of concrete cast (m3): '+f('vol'),'Design volume (m3): '+(c.dv!=null?c.dv.toFixed(2):'-'),
   'No. of cubes: '+f('cubes'),'Test cube ref: '+f('cuberef'),'Bore log (depth, soil):',lg,pourText(v),'Comments: '+f('comments')].join('\n');
 }
 function bpCsv(){
@@ -928,7 +944,7 @@ function bpCsv(){
     const v=BP_VAL['bp_'+s.key+'_'+p.id]; if(!v) return;
     const has=Object.keys(v).some(k=>k!=='upd'&&k!=='log'&&k!=='pour'&&v[k]!=='')||(v.log||[]).some(x=>x.d||x.t)||pourHas(v); if(!has) return;
     const r=pileRecord(s,p), c=bpCalc(r,p,v), g=x=>v[x]!=null?v[x]:'', b=bpBars(p.dia,s.key);
-    rows.push([r.no,p.dia,g('casting'),g('ground'),g('cutoff')!==''?g('cutoff'):(r.head!=null?r.head.toFixed(3):''),g('toe'),c.pen!=null?c.pen.toFixed(3):'',c.hole!=null?c.hole.toFixed(3):'',g('bstart'),g('bend'),g('csize'),g('clen'),g('ctop'),g('bars')!==''?g('bars'):b.bars,g('cage'),g('links')!==''?g('links'):b.links,g('meth'),g('grade')!==''?g('grade'):'C25/30',g('vol'),c.dv!=null?c.dv.toFixed(2):'',g('cubes'),g('cuberef'),(v.log||[]).filter(x=>x.d||x.t).map(x=>(x.d||'')+' m: '+(x.t||'')).join('; '),g('comments')]);
+    rows.push([r.no,p.dia,g('casting'),g('ground'),g('cutoff')!==''?g('cutoff'):(r.head!=null?r.head.toFixed(3):''),g('toe'),c.pen!=null?c.pen.toFixed(3):'',c.hole!=null?c.hole.toFixed(3):'',g('bstart'),g('bend'),g('csize'),g('clen'),g('ctop'),g('bars')!==''?g('bars'):b.bars,g('cage'),g('links')!==''?g('links'):b.links,g('meth'),g('grade')!==''?g('grade'):'C30/20',g('vol'),c.dv!=null?c.dv.toFixed(2):'',g('cubes'),g('cuberef'),(v.log||[]).filter(x=>x.d||x.t).map(x=>(x.d||'')+' m: '+(x.t||'')).join('; '),g('comments')]);
   });});
   return rows.map(r=>r.map(q).join(',')).join('\n');
 }
@@ -946,12 +962,13 @@ const SL_STAGES=['During boring','After initial cleaning','Final cleaning / pre-
 function blInit(v){ if(!v.bl||!v.bl.length) v.bl=[{f:'',t:'',op:'Drilling',c:'',a:'',k:'',g:'',x:''}]; if(!v.sl||v.sl.length<3) v.sl=SL_STAGES.map((_,i)=>(v.sl&&v.sl[i])||{dt:'',sd:'',sg:'',ft:'',sand:'',lv:''}) }
 function blRows(v){ let prev=0,seen=false; return (v.bl||[]).map(x=>{ const cn=bnum(x.c), an=bnum(x.a); let tot='',adv=''; const has=!!(x.f||x.t||x.c||x.a||x.g||x.x||x.k);
   if(has){ if(cn!=null){ tot=cn; adv=Math.round((cn-prev)*1000)/1000; prev=cn } else if(an!=null){ tot=Math.round((prev+an)*1000)/1000; adv=an; prev=tot } seen=true }
-  return {tot,adv,has} }) }
+  return {tot,adv,has,prim:cn!=null} }) }
 function blTxt(R){ return R.tot===''?'—':(+R.tot).toFixed(2)+' m'+((R.adv!==''&&+R.adv>0)?'  (+'+(+R.adv).toFixed(2)+')':'') }
 function blRefresh(v){ blRows(v).forEach((R,i)=>{const e=document.querySelector('[data-blcum="'+i+'"]'); if(e) e.textContent=blTxt(R); const a=document.querySelector('input[data-bl="a"][data-i="'+i+'"]'); if(a) a.placeholder=(v.bl[i].c&&R.adv!=='')?String(+(+R.adv).toFixed(3)):'Advance (m)'}) }
-const BP_SEED7={"rig":"T8","chisel":"1800/6500","bsm":"slurry wall support","slurry":"clay","bstart":"2026-11-01","bend":"2026-11-15","fdepth":"28.057","csize":"1.2","clen":"2","ctop":"1233.577","grade":"C30","mix":"Cement 400 kg; Sand 772 kg; 14-20 aggregate 579 kg; 6-14 aggregate 579 kg; Water 157 kg; Admix 1%; Slump 210 mm","bl":[{"f":"2026-11-01","t":"2026-11-02","op":"Drilling","c":"6","a":"","k":"","g":"clay/sandy soil","x":""},{"f":"2026-11-02","t":"2026-11-03","op":"Drilling","c":"8.5","a":"","k":"","g":"greyish highly weathered migmatite","x":"Strongly weathered material begins at 7.1 m"},{"f":"2026-11-03","t":"2026-11-04","op":"Drilling","c":"10","a":"","k":"","g":"Moderately weathered migmatite rock","x":"moderately weathered material begins at 10.6 m"},{"f":"2026-11-04","t":"2026-11-05","op":"Drilling","c":"10.6","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-05","t":"2026-11-07","op":"Drilling","c":"13.7","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-07","t":"2026-11-09","op":"Drilling","c":"16.9","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-09","t":"2026-11-11","op":"Drilling","c":"20.6","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-11","t":"2026-11-13","op":"Drilling","c":"24.2","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-13","t":"2026-11-15","op":"Completion of drilling","c":"28.1","a":"","k":"","g":"Moderately weathered migmatite rock","x":""}],"pour":{"start":"18:18","finish":"","cout":"","loads":[{"ms":"17:27","me":"18:00","vol":"6.7","dt":"18:18","slump":"210","depth":"","rem":""},{"ms":"18:03","me":"18:15","vol":"3.6","dt":"18:22","slump":"210","depth":"","rem":""},{"ms":"18:17","me":"18:29","vol":"3.6","dt":"18:35","slump":"210","depth":"23.7","rem":"Measured after discharge"},{"ms":"18:30","me":"19:02","vol":"7.2","dt":"19:07","slump":"210","depth":"21","rem":"Measured after discharge"},{"ms":"19:04","me":"19:20","vol":"3.6","dt":"19:25","slump":"210","depth":"","rem":""},{"ms":"19:21","me":"19:38","vol":"3.6","dt":"19:43","slump":"210","depth":"17.2","rem":"Measured after discharge"},{"ms":"19:40","me":"20:09","vol":"7.2","dt":"20:13","slump":"210","depth":"15","rem":"Measured after discharge"},{"ms":"20:10","me":"20:25","vol":"3.6","dt":"20:32","slump":"210","depth":"","rem":""},{"ms":"20:26","me":"20:38","vol":"3.6","dt":"20:41","slump":"210","depth":"11","rem":"Measured after discharge"},{"ms":"20:39","me":"21:06","vol":"3.6","dt":"21:08","slump":"210","depth":"","rem":""},{"ms":"21:07","me":"21:15","vol":"1","dt":"21:19","slump":"210","depth":"","rem":""},{"ms":"21:16","me":"21:44","vol":"4.2","dt":"21:45","slump":"210","depth":"8.5","rem":"Measured after discharge"},{"ms":"21:45","me":"22:00","vol":"3.6","dt":"22:07","slump":"210","depth":"7.4","rem":"Measured after discharge"},{"ms":"22:00","me":"22:15","vol":"3.6","dt":"22:18","slump":"210","depth":"","rem":""},{"ms":"22:16","me":"22:42","vol":"7.2","dt":"22:45","slump":"210","depth":"3","rem":"Measured after discharge"},{"ms":"22:43","me":"22:55","vol":"1.8","dt":"22:59","slump":"210","depth":"","rem":""}]}};
+const BP_SEED7={"rig":"T8","chisel":"1800/6500","bsm":"slurry wall support","slurry":"clay","bstart":"2026-11-01","bend":"2026-11-15","fdepth":"28.057","csize":"1.2","clen":"2","ctop":"1233.577","grade":"C30/20","mix":"Cement 400 kg; Sand 772 kg; 14-20 aggregate 579 kg; 6-14 aggregate 579 kg; Water 157 kg; Admix 1%; Slump 210 mm","bl":[{"f":"2026-11-01","t":"2026-11-02","op":"Drilling","c":"6","a":"","k":"","g":"clay/sandy soil","x":""},{"f":"2026-11-02","t":"2026-11-03","op":"Drilling","c":"8.5","a":"","k":"","g":"greyish highly weathered migmatite","x":"Strongly weathered material begins at 7.1 m"},{"f":"2026-11-03","t":"2026-11-04","op":"Drilling","c":"10","a":"","k":"","g":"Moderately weathered migmatite rock","x":"moderately weathered material begins at 10.6 m"},{"f":"2026-11-04","t":"2026-11-05","op":"Drilling","c":"10.6","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-05","t":"2026-11-07","op":"Drilling","c":"13.7","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-07","t":"2026-11-09","op":"Drilling","c":"16.9","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-09","t":"2026-11-11","op":"Drilling","c":"20.6","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-11","t":"2026-11-13","op":"Drilling","c":"24.2","a":"","k":"","g":"Moderately weathered migmatite rock","x":""},{"f":"2026-11-13","t":"2026-11-15","op":"Completion of drilling","c":"28.1","a":"","k":"","g":"Moderately weathered migmatite rock","x":""}],"pour":{"start":"18:18","finish":"","cout":"","loads":[{"ms":"17:27","me":"18:00","vol":"6.7","dt":"18:18","slump":"210","depth":"","rem":""},{"ms":"18:03","me":"18:15","vol":"3.6","dt":"18:22","slump":"210","depth":"","rem":""},{"ms":"18:17","me":"18:29","vol":"3.6","dt":"18:35","slump":"210","depth":"23.7","rem":"Measured after discharge"},{"ms":"18:30","me":"19:02","vol":"7.2","dt":"19:07","slump":"210","depth":"21","rem":"Measured after discharge"},{"ms":"19:04","me":"19:20","vol":"3.6","dt":"19:25","slump":"210","depth":"","rem":""},{"ms":"19:21","me":"19:38","vol":"3.6","dt":"19:43","slump":"210","depth":"17.2","rem":"Measured after discharge"},{"ms":"19:40","me":"20:09","vol":"7.2","dt":"20:13","slump":"210","depth":"15","rem":"Measured after discharge"},{"ms":"20:10","me":"20:25","vol":"3.6","dt":"20:32","slump":"210","depth":"","rem":""},{"ms":"20:26","me":"20:38","vol":"3.6","dt":"20:41","slump":"210","depth":"11","rem":"Measured after discharge"},{"ms":"20:39","me":"21:06","vol":"3.6","dt":"21:08","slump":"210","depth":"","rem":""},{"ms":"21:07","me":"21:15","vol":"1","dt":"21:19","slump":"210","depth":"","rem":""},{"ms":"21:16","me":"21:44","vol":"4.2","dt":"21:45","slump":"210","depth":"8.5","rem":"Measured after discharge"},{"ms":"21:45","me":"22:00","vol":"3.6","dt":"22:07","slump":"210","depth":"7.4","rem":"Measured after discharge"},{"ms":"22:00","me":"22:15","vol":"3.6","dt":"22:18","slump":"210","depth":"","rem":""},{"ms":"22:16","me":"22:42","vol":"7.2","dt":"22:45","slump":"210","depth":"3","rem":"Measured after discharge"},{"ms":"22:43","me":"22:55","vol":"1.8","dt":"22:59","slump":"210","depth":"","rem":""}]}};
 function bpSeedApply(){
   let ch=false;
+  try{ if(!localStorage.getItem('nithi_conc2')){ let c1=false,c2=false; Object.keys(BP_VAL).forEach(k=>{const v=BP_VAL[k]; if(v&&(v.grade==='C25/30'||v.grade==='C30')){v.grade='C30/20';c1=true}}); Object.keys(REC_VAL).forEach(k=>{const v=REC_VAL[k]; if(v&&(v.conc==='C25/30'||v.conc==='C30')){v.conc='C30/20';c2=true}}); if(c1) saveLS('nithi_bp',BP_VAL); if(c2) saveLS('nithi_rec',REC_VAL); localStorage.setItem('nithi_conc2','1') } }catch(e){}
   structures.forEach(s=>{(s.pier?s.pier.piles:s.abut.piles).forEach(p=>{
     if(bookPileName(s,p)!=='PR7-PL6') return;
     const key='bp_'+s.key+'_'+p.id, cur=BP_VAL[key];
@@ -978,16 +995,20 @@ function bpFormSheetXml(name,o){
   span(0,8,4,'Contractor: '+HD_CONTRACTOR,16); ht[4]=18;
   span(0,8,5,'1. GENERAL DETAILS',17); ht[5]=16.5;
   const lastTot=rows.filter(x=>x.tot!=='').slice(-1)[0];
-  trip(6,L('Pile diameter (mm):',q.dia),L('Design pile length (m):',r.len!=null?r.len:''),L('Concrete class:',g('grade')||'C25/30'));
+  trip(6,L('Pile diameter (mm):',q.dia),L('Design pile length (m):',r.len!=null?r.len:''),L('Concrete class:',g('grade')||'C30/20'));
   trip(7,L('Casing ID (mm) / length (m):',g('csize')+(g('csize')||g('clen')?' / ':'')+g('clen')),L('Casing top RL (m):',g('ctop')),L('Bore support method:',g('bsm')));
   trip(8,L('Rig model:',g('rig')),L('Chisel diameter (mm) / mass (kg):',g('chisel')),L('Slurry type:',g('slurry')));
   trip(9,L('Boring start, date / time:',dtd(g('bstart'))),L('Boring finish, date / time:',dtd(g('bend'))),L('Final bore depth (m):',g('fdepth')||(lastTot?lastTot.tot:'')));
   span(0,8,10,'2. CABLE PERCUSSION BORING LOG',17); ht[10]=16.5;
   put(0,11,'No.',19); span(2,3,11,'Operation',18); put(1,11,'Date / time\nFrom - to',18); put(4,11,'Advance\n(m)',18); put(5,11,'Total\ndepth\n(m)',18); put(6,11,'Stroke\n(m)\nBlows/min',18); put(7,11,'Strata / groundwater\nStratum depth',18); put(8,11,'Checks / incidents\nRemedial action',18); ht[11]=40.5;
-  const NB=Math.max(34,v.bl.length);
+  const NB=Math.max(34,v.bl.length), lastB=11+NB;
+  if(!g('fdepth')&&rows.some(x=>x.tot!=='')) put(7,9,'Final bore depth (m): '+lastTot.tot,16,'fs:"Final bore depth (m): "&LOOKUP(9.99E+307,F12:F'+lastB+')');
   for(let i=0;i<NB;i++){const rw=12+i, x=v.bl[i], R=rows[i]; ht[rw]=16.5; put(0,rw,i+1,20,'n');
     if(x&&R&&R.has){ const dd=x.f&&x.t&&x.f!==x.t?fmtD(x.f)+'-'+fmtD(x.t):fmtD(x.f||x.t); put(1,rw,dd,21); span(2,3,rw,x.op,21);
-      put(4,rw,R.adv===''?'':+(+R.adv).toFixed(3),21,R.adv===''?'':'n'); put(5,rw,R.tot===''?'':+(+R.tot).toFixed(3),21,R.tot===''?'':'n'); put(6,rw,x.k,21); put(7,rw,x.g,22); put(8,rw,x.x,23) }
+      { const av=R.adv===''?'':+(+R.adv).toFixed(3), tv=R.tot===''?'':+(+R.tot).toFixed(3), pv=i===0?'0':'MAX($F$12:F'+(rw-1)+')';
+        if(R.prim&&tv!=='') { put(4,rw,av,21,'f:IF(ISNUMBER(F'+rw+'),ROUND(F'+rw+'-'+pv+',3),"")'); put(5,rw,tv,21,'n') }
+        else if(av!=='') { put(4,rw,av,21,'n'); put(5,rw,tv,21,'f:IF(ISNUMBER(E'+rw+'),ROUND('+pv+'+E'+rw+',3),"")') }
+        else { put(4,rw,av,21,av===''?'':'n'); put(5,rw,tv,21,tv===''?'':'n') } } put(6,rw,x.k,21); put(7,rw,x.g,22); put(8,rw,x.x,23) }
     else { put(1,rw,'',21); span(2,3,rw,'',21); [4,5,6].forEach(k=>put(k,rw,'',21)); put(7,rw,'',22); put(8,rw,'',23) } }
   let rw=12+NB;
   span(0,8,rw,'Incidents and remedial action: '+g('comments'),23); ht[rw]=42; rw++;
@@ -1014,14 +1035,17 @@ function bpFormSheetXml(name,o){
       put(5,rw,nv!=null||tot[i]?+tot[i].toFixed(1):'',27,'f:'+('IF(D'+rw+'="","",SUM($D$'+first+':D'+rw+'))')); put(6,rw,ns!=null?ns:l.slump,28,ns!=null?'n':''); put(7,rw,nd!=null?nd:l.depth,29,nd!=null?'n':''); put(8,rw,l.rem,30)}
     else { for(let k=0;k<8;k++) put(k,rw,'',k===0?28:21); put(8,rw,'',30) } }
   const placed=c.mv!=null?c.mv:null;
-  trip(rw++,L('Theoretical / placed volume (m³):',(c.dv!=null?c.dv.toFixed(2):'')+' / '+(placed!=null?placed.toFixed(1):'')),L('Placed / theoretical volume ratio:',c.ratio!=null?c.ratio.toFixed(2):''),L('As-cast RL / overcast height (m):',g('asrl')),20);
+  { const rT=rw; trip(rw++,L('Theoretical / placed volume (m³):',(c.dv!=null?c.dv.toFixed(2):'')+' / '+(placed!=null?placed.toFixed(1):'')),L('Placed / theoretical volume ratio:',c.ratio!=null?c.ratio.toFixed(2):''),L('As-cast RL / overcast height (m):',g('asrl')),20);
+    if(c.dv!=null&&placed!=null&&bnum(g('vol'))==null&&pr.loads.length){ const dvf='ROUND(PI()*('+q.dia+'/2000)^2*'+r.len+',2)', pf='MAX(F'+first+':F'+(first+NL-1)+')';
+      put(0,rT,'Theoretical / placed volume (m³): '+c.dv.toFixed(2)+' / '+placed.toFixed(1),16,'fs:"Theoretical / placed volume (m³): "&TEXT('+dvf+',"0.00")&" / "&TEXT('+pf+',"0.0")');
+      put(3,rT,'Placed / theoretical volume ratio: '+c.ratio.toFixed(2),16,'fs:"Placed / theoretical volume ratio: "&TEXT('+pf+'/'+dvf+',"0.00")') } }
   trip(rw++,L('Theoretical volume up to RL (m):',g('tvr')),L('No. of cube sets:',g('cubes')),L('Remarks:',g('cuberef')?'Test cube ref. '+g('cuberef'):''),20);
   span(0,8,rw,'',24); ht[rw]=22; rw++;
   span(0,8,rw,'Record only. Total volume updates automatically as loads are entered.',25); ht[rw]=16.25;
   const W=[7.4,14.8,7.3,7.2,9,9,7.5,16,24];
   const xml=Object.keys(cells).map(Number).sort((a,b)=>a-b).map(R=>`<row r="${R}"${ht[R]?` ht="${ht[R]}" customHeight="1"`:''}>${Object.keys(cells[R]).map(Number).sort((a,b)=>a-b).map(k=>{const z=cells[R][k],ref=C[k]+R;
+    if(z.kind&&(z.kind.startsWith('f:')||z.kind.startsWith('fs:'))) return xlF(ref,z.st,z.kind,z.val);
     if(z.val===''||z.val==null) return `<c r="${ref}" s="${z.st}"/>`;
-    if(z.kind&&z.kind.startsWith('f:')) return `<c r="${ref}" s="${z.st}"><f>${xe(z.kind.slice(2))}</f><v>${z.val}</v></c>`;
     return z.kind==='n'?`<c r="${ref}" s="${z.st}"><v>${z.val}</v></c>`:`<c r="${ref}" s="${z.st}" t="inlineStr"><is><t xml:space="preserve">${xe(z.val)}</t></is></c>`}).join('')}</row>`).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${xml}</sheetData><mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells><pageMargins left="0.4" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/><rowBreaks count="1" manualBreakCount="1"><brk id="${brk}" max="16383" man="1"/></rowBreaks></worksheet>`;
 }
@@ -1062,7 +1086,7 @@ function renderBored(){
   
   <div class="lab">Concreting</div>
   <div><label for="meth">Concreting method</label><select id="meth" data-b="meth">${['','Dry','Tremie'].map(o=>`<option value="${o}"${val('meth')===o?' selected':''}>${o||'Select'}</option>`).join('')}</select></div>
-  ${fld('grade','Concrete grade (N/mm²)','C25/30',null,'')}${nf('vol','Vol. of concrete cast (m³)','','')}${nf('cubes','No. of cubes taken','','')}${fld('cuberef','Test cube ref. no.','',null,'')}</section>
+  ${fld('grade','Concrete grade (N/mm²)','C30/20',null,'')}${nf('vol','Vol. of concrete cast (m³)','','')}${nf('cubes','No. of cubes taken','','')}${fld('cuberef','Test cube ref. no.','',null,'')}</section>
   <section class="card"><b>Concrete pour log</b><div class="hint">One entry for each truck. Total volume is added up for you. Export it as an Excel sheet at the bottom of this section.</div>
   <div class="g2"><div class="full"><label for="pl_start">Pour start, time</label><input id="pl_start" data-pb="start" type="time" value="${esc(pourStartDef(v))}"></div>
   <div class="full"><label for="pl_fin">Pour finish, date / time</label><input id="pl_fin" data-pb="finish" type="datetime-local" value="${esc(pr.finish)}"></div>

@@ -269,7 +269,7 @@ function compare(d,m,tolMm){
 /* ---------- storage: Claude db when available, else this phone ---------- */
 let readings=[], store={mode:'local',col:null};
 function sortR(){readings.sort((a,b)=>b.t.localeCompare(a.t))}
-function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.38'; }
+function setBadge(){ $('#store').textContent = (offlineReady?'Offline ready · ':'')+'saved on this phone · v1.39'; }
 let offlineReady=false;
 async function initStore(){
   readings=loadLS('nithi_readings',[]); sortR(); setBadge();
@@ -974,8 +974,14 @@ function bpSeedApply(){
   structures.forEach(s=>{(s.pier?s.pier.piles:s.abut.piles).forEach(p=>{
     const sd=BP_SEEDS[bookPileName(s,p)]; if(!sd) return;
     const key='bp_'+s.key+'_'+p.id, cur=BP_VAL[key];
-    if(cur&&(cur.seeded||bpHasData(cur))) return;
-    BP_VAL[key]=Object.assign({},cur||{},JSON.parse(JSON.stringify(sd)),{seeded:1}); ch=true;
+    if(cur&&cur.seeded) return;
+    const add=JSON.parse(JSON.stringify(sd));
+    if(cur&&bpHasData(cur)){
+      Object.keys(add).forEach(k=>{ if(k==='bl'||k==='pour'||k==='sl') return; if(cur[k]==null||cur[k]==='') cur[k]=add[k] });
+      const mine=(cur.bl||[]).filter(x=>x.f||x.t||x.c||x.a||x.g||x.x||x.k), have={}; mine.forEach(x=>{if(x.f) have[x.f]=1});
+      cur.bl=mine.concat((add.bl||[]).filter(x=>!have[x.f])).sort((a,b)=>(a.f||'9999').localeCompare(b.f||'9999'));
+      cur.seeded=1; ch=true;
+    } else { BP_VAL[key]=Object.assign({},cur||{},add,{seeded:1}); ch=true; }
   })});
   if(ch) saveLS('nithi_bp',BP_VAL);
 }
